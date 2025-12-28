@@ -1,0 +1,46 @@
+import express from "express";
+import fetch from "node-fetch";
+import cors from "cors";
+
+const app = express();
+app.use(express.json());
+app.use(cors()); // cho ESP32-C3 có thể request từ bất kỳ địa chỉ nào
+
+const API_KEY = "DAN_API_KEY_CUA_MAY"; // thay bằng API key thật
+const PORT = process.env.PORT || 3000;
+
+// Endpoint nhận câu hỏi từ ESP32-C3
+app.post("/ask", async (req, res) => {
+  const question = req.body.q;
+  if (!question) return res.json({ a: "Không có câu hỏi" });
+
+  console.log("Question received:", question);
+
+  try {
+    const r = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${API_KEY}`
+      },
+      body: JSON.stringify({
+        model: "gpt-3.5-turbo",
+        messages: [{ role: "user", content: question }],
+        max_tokens: 200
+      })
+    });
+
+    const j = await r.json();
+    const answer = j.choices?.[0]?.message?.content?.trim() || "Không trả lời được";
+    console.log("Answer sent:", answer);
+    res.json({ a: answer });
+  } catch (e) {
+    console.error(e);
+    res.json({ a: "Lỗi server AI" });
+  }
+});
+
+// Test endpoint
+app.get("/", (req, res) => res.send("Server AI đang chạy"));
+
+app.listen(PORT, () => console.log(`AI server running on port ${PORT}`));
